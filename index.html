@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>TikProGames</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b12"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0b0b12;--card:#171722;--tx:#fff;--mu:#9a9ab0;--ac:#ff2d6f;--ac2:#25f4ee;--gold:#ffc83d;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,textarea{font:inherit;color:inherit}
+#app{height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
+#main{flex:1;min-height:0;position:relative}
+.feed{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none}.feed::-webkit-scrollbar{display:none}
+.post{height:100%;scroll-snap-align:start;position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.post video,.post img.m{width:100%;height:100%;object-fit:contain}
+.ov{position:absolute;left:0;right:64px;bottom:0;padding:14px;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.who{font-weight:700;display:flex;align-items:center;gap:6px}
+.game{color:var(--ac2);font-weight:600;margin:4px 0}.desc{font-size:14px;color:#ddd;margin:2px 0 8px}
+.play{display:inline-block;background:var(--ac);color:#fff;text-decoration:none;font-weight:700;padding:8px 16px;border-radius:20px;font-size:14px}
+.side{position:absolute;right:8px;bottom:90px;display:flex;flex-direction:column;gap:14px;align-items:center}
+.side button{background:rgba(255,255,255,.14);border:0;border-radius:50%;width:48px;height:48px;font-size:22px;cursor:pointer}
+.side span{font-size:12px;margin-top:-10px}
+.badge{background:linear-gradient(135deg,var(--gold),#ff9a3d);color:#000;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px}
+nav{display:flex;justify-content:space-around;align-items:center;padding:8px 0 10px;background:#000;border-top:1px solid #222}
+nav button{background:none;border:0;color:var(--mu);font-size:13px;cursor:pointer;padding:6px 18px}nav button.on{color:#fff;font-weight:700}
+nav .plus{width:52px;height:36px;border-radius:10px;padding:0;font-size:26px;font-weight:700;color:#000;background:#fff;box-shadow:-3px 0 0 var(--ac2),3px 0 0 var(--ac)}
+.page{height:100%;overflow:auto;padding:18px}
+h1{margin:0 0 6px;font-size:26px;background:linear-gradient(90deg,var(--ac2),var(--ac));-webkit-background-clip:text;background-clip:text;color:transparent}
+.in{width:100%;background:var(--card);border:1px solid #2a2a3a;border-radius:12px;padding:12px;margin:6px 0}
+.btn{background:var(--ac);border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;width:100%;margin-top:8px}
+.btn.s{background:#2a2a3a;width:auto;padding:6px 12px;font-size:13px;margin:0 0 0 6px}.btn.l{background:none;color:var(--ac2)}
+.err{color:#ff6b6b;font-size:14px;min-height:18px}.mu{color:var(--mu);font-size:14px}
+.center{height:100%;overflow:auto;display:flex;flex-direction:column;justify-content:center;padding:24px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:14px}
+.grid div{aspect-ratio:9/14;background:var(--card);border-radius:6px;overflow:hidden;position:relative}
+.grid video,.grid img{width:100%;height:100%;object-fit:cover}.grid small{position:absolute;left:4px;bottom:4px;font-size:11px;text-shadow:0 0 4px #000}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #222}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px;max-height:90%;overflow:auto}
+</style></head><body>
+<div id="app"><div id="main"></div><nav id="nav" hidden></nav></div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,getDocs,updateDoc,deleteDoc,addDoc,collection,query,orderBy,limit,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== EDITA ESTO ====== */
+const CFG={apiKey:"AIzaSyDn4KtftQ8iuXHuBfAcfnbUToOXRsCpJ8U",authDomain:"tikprogames.firebaseapp.com",projectId:"tikprogames",storageBucket:"tikprogames.firebasestorage.app",messagingSenderId:"776770341898",appId:"1:776770341898:web:ce1e21093269498f9563f3"};
+const OWNER_EMAIL="amominecraft695@gmail.com";   // el correo del dueño de la cuenta tikprogames
+/* ======================== */
+
+const app=initializeApp(CFG),auth=getAuth(app),db=getFirestore(app);
+const $=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p){if(a==="on")for(const ev in p.on)e.addEventListener(ev,p.on[ev]);else if(a==="text")e.textContent=p[a];else e[a]=p[a]}k.flat().forEach(c=>c&&e.append(c));return e};
+const main=document.getElementById("main"),nav=document.getElementById("nav");
+const RES=["tikprogames","tikpro","admin","owner","roblox","staff","soporte","moderador","oficial"];
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9_]/g,"");
+const safeLink=l=>{try{const u=new URL(l);return u.protocol==="https:"&&/(^|\.)roblox\.com$/.test(u.hostname)?u.href:null}catch{return null}};
+const msg=e=>({"auth/invalid-credential":"Correo o contraseña incorrectos","auth/email-already-in-use":"Ese correo ya tiene cuenta","auth/weak-password":"Contraseña muy corta (mínimo 6)","auth/invalid-email":"Correo inválido"}[e.code]||"Error, intenta otra vez");
+let me=null,isOwner=false,posts=[],tab="home",unsub=null,signing=false;
+const cache={};
+const prof=async uid=>cache[uid]||(cache[uid]=getDoc(doc(db,"profiles",uid)).then(s=>s.exists()?s.data():{name:"usuario"}));
+const badge=()=>$("span",{className:"badge",text:"👑 OWNER"});
+
+onAuthStateChanged(auth,async u=>{
+  if(signing)return;
+  if(unsub){unsub();unsub=null}
+  if(!u){me=null;return authScreen()}
+  const s=await getDoc(doc(db,"profiles",u.uid));
+  if(!s.exists()){await signOut(auth);return authScreen("Tu cuenta no está completa, vuelve a registrarte.")}
+  if(s.data().banned){await signOut(auth);return authScreen("Tu cuenta fue suspendida por el owner.")}
+  setMe(u,s.data());shell();
+});
+function setMe(u,p){me={id:u.uid,...p};isOwner=me.key==="tikprogames"&&(u.email||"").toLowerCase()===OWNER_EMAIL.toLowerCase()}
+
+function authScreen(m=""){
+  nav.hidden=true;let reg=false;
+  const user=$("input",{className:"in",placeholder:"Nombre de usuario (único)",maxLength:16,autocapitalize:"off",hidden:true}),
+    mail=$("input",{className:"in",type:"email",placeholder:"Correo"}),pass=$("input",{className:"in",type:"password",placeholder:"Contraseña"}),
+    err=$("div",{className:"err",text:m}),go=$("button",{className:"btn",text:"Entrar"}),sw=$("button",{className:"btn l",text:"¿No tienes cuenta? Regístrate"});
+  const mode=()=>{user.hidden=!reg;go.textContent=reg?"Crear cuenta":"Entrar";sw.textContent=reg?"Ya tengo cuenta":"¿No tienes cuenta? Regístrate";err.textContent=""};
+  sw.onclick=()=>{reg=!reg;mode()};
+  go.onclick=async()=>{go.disabled=true;err.textContent="";
+    try{ if(reg){const r=await signup(user.value.trim(),mail.value.trim(),pass.value);if(r)err.textContent=r}
+         else await signInWithEmailAndPassword(auth,mail.value.trim(),pass.value)}
+    catch(e){err.textContent=msg(e)}go.disabled=false};
+  main.replaceChildren($("div",{className:"center"},$("h1",{text:"TikProGames"}),$("p",{className:"mu",text:"Promociona tus juegos de Roblox. Cada nombre es único: si alguien ya es José, nadie más podrá usar José."}),user,mail,pass,err,go,sw));
+}
+async function signup(name,email,pass){
+  const key=norm(name),isO=email.toLowerCase()===OWNER_EMAIL.toLowerCase();
+  if(key.length<3||key.length>16)return "El nombre debe tener de 3 a 16 letras, números o _";
+  if(RES.some(r=>key.includes(r))&&!(isO&&key==="tikprogames"))return "Ese nombre está reservado";
+  if((await getDoc(doc(db,"usernames",key))).exists())return "Ese nombre ya está en uso, elige otro";
+  signing=true;
+  let cred;try{cred=await createUserWithEmailAndPassword(auth,email,pass)}catch(e){signing=false;return msg(e)}
+  const uid=cred.user.uid,p={name,key,created:Date.now()};
+  try{await runTransaction(db,async t=>{const r=doc(db,"usernames",key);if((await t.get(r)).exists())throw new Error("taken");t.set(r,{uid});t.set(doc(db,"profiles",uid),p)})}
+  catch(e){await cred.user.delete().catch(()=>{});signing=false;return "Ese nombre ya está en uso, elige otro"}
+  signing=false;setMe(cred.user,p);shell();return null;
+}
+
+function shell(){
+  nav.hidden=false;
+  nav.replaceChildren($("button",{id:"b-home",text:"Inicio",on:{click:()=>go("home")}}),$("button",{className:"plus",text:"+",on:{click:upload}}),$("button",{id:"b-me",text:"Perfil",on:{click:()=>go("me")}}));
+  unsub=onSnapshot(query(collection(db,"posts"),orderBy("ts","desc"),limit(30)),s=>{posts=s.docs.map(d=>({id:d.id,...d.data()}));draw()});
+  go("home");
+}
+function go(t){tab=t;for(const x of["home","me"])document.getElementById("b-"+x).className=x===t?"on":"";draw()}
+function draw(){if(!me)return;tab==="home"?feed():profile()}
+
+function feed(){
+  const f=$("div",{className:"feed"});
+  if(!posts.length)f.append($("div",{className:"center"},$("h1",{text:"Aún no hay juegos"}),$("div",{className:"mu",text:"Toca el + para subir el primero."})));
+  const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector("video");if(v)e.isIntersecting?v.play().catch(()=>{}):v.pause()}),{threshold:.7});
+  posts.forEach(p=>{
+    const media=p.type==="yt"?$("iframe",{src:"https://www.youtube-nocookie.com/embed/"+p.yt+"?playsinline=1&rel=0",allow:"autoplay; encrypted-media; picture-in-picture",allowFullscreen:true,loading:"lazy",style:"width:100%;aspect-ratio:16/9;border:0"}):$("img",{className:"m",src:p.img});
+    const who=$("div",{className:"who",text:"@…"});
+    prof(p.uid).then(x=>{who.textContent="@"+x.name;if(x.key==="tikprogames")who.append(badge())});
+    const lk=safeLink(p.link),liked=(p.likes||[]).includes(me.id);
+    const side=$("div",{className:"side"},$("button",{text:liked?"❤️":"🤍",on:{click:()=>like(p)}}),$("span",{text:String((p.likes||[]).length)}));
+    if(p.uid===me.id||isOwner)side.append($("button",{text:"🗑️",on:{click:()=>del(p)}}));
+    if(isOwner&&p.uid!==me.id)side.append($("button",{text:"🚫",on:{click:()=>ban(p.uid,true)}}));
+    const el=$("div",{className:"post"},media,$("div",{className:"ov"},who,$("div",{className:"game",text:"🎮 "+p.game}),$("div",{className:"desc",text:p.desc||""}),lk&&$("a",{className:"play",href:lk,target:"_blank",rel:"noopener noreferrer",text:"▶ Jugar en Roblox"})),side);
+    f.append(el);io.observe(el);
+  });
+  main.replaceChildren(f);
+}
+const like=async p=>{const a=new Set(p.likes||[]);a.has(me.id)?a.delete(me.id):a.add(me.id);try{await updateDoc(doc(db,"posts",p.id),{likes:[...a]})}catch{}};
+const del=async p=>{if(confirm("¿Borrar este juego?"))try{await deleteDoc(doc(db,"posts",p.id))}catch{}};
+const ban=async(uid,v)=>{if(!v||confirm("¿Suspender esta cuenta?"))try{await updateDoc(doc(db,"profiles",uid),{banned:v})}catch{}};
+
+function profile(){
+  const mine=posts.filter(p=>p.uid===me.id);
+  const pg=$("div",{className:"page"},$("h1",{text:"@"+me.name}),isOwner?badge():null,$("p",{className:"mu",text:mine.length+" juegos publicados"}),
+    $("div",{className:"grid"},mine.map(p=>$("div",{},$("img",{src:p.type==="yt"?"https://i.ytimg.com/vi/"+p.yt+"/hqdefault.jpg":p.img}),$("small",{text:p.game})))));
+  if(isOwner)pg.append($("button",{className:"btn",text:"🛠️ Panel de owner",on:{click:panel}}));
+  pg.append($("button",{className:"btn l",text:"Cerrar sesión",on:{click:()=>signOut(auth)}}));
+  main.replaceChildren(pg);
+}
+async function panel(){
+  const s=await getDocs(collection(db,"profiles")),list=$("div");
+  const render=()=>{list.replaceChildren(...s.docs.filter(d=>d.id!==me.id).map(d=>{const x=d.data();
+    return $("div",{className:"row"},$("span",{text:x.name+(x.banned?" (suspendido)":"")}),$("button",{className:"btn s",text:x.banned?"Reactivar":"Suspender",on:{click:async()=>{await ban(d.id,!x.banned);x.banned=!x.banned;render()}}}))}));
+    if(!list.children.length)list.append($("div",{className:"mu",text:"Aún no hay otros usuarios."}))};
+  render();modal($("h1",{text:"Panel del owner"}),$("p",{className:"mu",text:"Control total: suspende cuentas aquí o borra cualquier juego con 🗑️ en el feed."}),list);
+}
+function modal(...k){const m=$("div",{className:"modal",on:{click:e=>{if(e.target===m)m.remove()}}},$("div",{className:"sheet"},k,$("button",{className:"btn s",text:"Cerrar",on:{click:()=>m.remove()}})));document.body.append(m);return m}
+
+const shrink=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const s=Math.min(1,720/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(i.src);ok(c.toDataURL("image/jpeg",.7))};i.onerror=no;i.src=URL.createObjectURL(f)});
+function upload(){
+  const file=$("input",{type:"file",accept:"image/*",className:"in"}),yt=$("input",{className:"in",placeholder:"Link de YouTube del video (opcional)"}),game=$("input",{className:"in",placeholder:"Nombre del juego de Roblox",maxLength:50}),
+    link=$("input",{className:"in",placeholder:"Link del juego (roblox.com)"}),desc=$("textarea",{className:"in",placeholder:"Descripción",rows:3,maxLength:200}),err=$("div",{className:"err"});
+  const b=$("button",{className:"btn",text:"Publicar"});
+  const m=modal($("h1",{text:"Promociona tu juego"}),$("p",{className:"mu",text:"Sube una foto o pega un link de YouTube."}),file,yt,game,link,desc,err,b);
+  b.onclick=async()=>{
+    err.textContent="";const f=file.files[0],y=yt.value.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
+    if(!f&&!y)return err.textContent="Elige una foto o pega un link de YouTube";
+    if(yt.value&&!y)return err.textContent="Link de YouTube inválido";
+    if(!game.value.trim())return err.textContent="Escribe el nombre del juego";
+    if(link.value&&!safeLink(link.value.trim()))return err.textContent="El link debe ser https de roblox.com";
+    b.disabled=true;b.textContent="Publicando…";
+    try{
+      const d={uid:me.id,game:game.value.trim(),link:link.value.trim(),desc:desc.value.trim(),likes:[],ts:Date.now()};
+      if(y){d.type="yt";d.yt=y[1]}else{d.type="image";d.img=await shrink(f)}
+      await addDoc(collection(db,"posts"),d);m.remove();go("home");
+    }catch(e){err.textContent="No se pudo publicar. ¿Estás suspendido?";b.disabled=false;b.textContent="Publicar"}
+  };
+}
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
